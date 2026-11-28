@@ -142,11 +142,31 @@ hostlibs(){
 # (/$objtype/gnu) under out/$objtype; the cross toolchain compiles them,
 # its libgcc build uses the sysroot's headers (--with-build-sysroot)
 OUT=${OUTDIR:-$TOP/out}/$objtype
+# relinkstale DIR...: the programs linked over APE in DIR (static ELF, no
+# PT_INTERP: not the build's own Linux tools) older than the tree's libap.a
+# go, so that make links them again.  make knows libap.a as no dependency:
+# after a fix in libap it relinked nothing, install-strip gave the old
+# programs a new time and stage-dist's apefresh took them for fresh
+# (2026-11-28: ld carried APE's old abort)
+relinkstale(){
+	local ap=$PLAN9/$objtype/lib.gcc/ape/libap.a d f n=0
+	for d in "$@"; do
+		[ -d "$B/$d" ] || continue
+		while IFS= read -r f; do
+			head -c 4 "$f" 2>/dev/null | grep -q $'^\x7fELF' || continue
+			readelf -lW "$f" 2>/dev/null | grep -q INTERP && continue
+			rm -f "$f"; n=$((n + 1))
+		done < <(find "$B/$d" -type f -perm -u+x ! -newer "$ap")
+	done
+	[ $n = 0 ] || log "relinking $n programs older than $ap"
+}
+
 native(){
 	local host=(--build=$(cc -dumpmachine) --host=$TARGET --prefix=/$objtype/gnu)
 	# the tree's APE archive from its headers as they are (else the programs
 	# break: a struct of the headers, another of libap.a)
 	"$TOP/scripts/tree-current.sh" "$PLAN9" $objtype
+	relinkstale native-binutils native-gcc
 	log "native binutils"
 	conf native-binutils "$SRC/binutils" "${host[@]}" "${BINUTILS_CONF[@]}"
 	mk native-binutils all all
