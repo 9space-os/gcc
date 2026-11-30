@@ -11,7 +11,7 @@
 # objtype=riscv64: riscv64-unknown-plan9; objtype=arm64: aarch64-pc-plan9.
 # usage: [objtype=386|riscv64|arm64] build.sh stage...    (BUILD: build directory, default
 #        build; OUTDIR: where native and plan9 go, default out; PLAN9: the 9front tree, default
-#        TREE of paths.env (tree); for riscv64 TREE_RISCV (tree-riscv), the branch with the port)
+#        TREE of paths.env (tree): main builds every arch, riscv64 too)
 set -e
 TOP=$(cd "$(dirname "$0")" && pwd)
 . "$TOP/scripts/9space-paths.sh"	# TREE, TREE_GCC, GCC_DIR, ... (the distribution's paths.env)
@@ -22,12 +22,7 @@ amd64)	TARGET=x86_64-pc-plan9 ARCHCONF=() ;;
 386)	TARGET=i686-pc-plan9 ARCHCONF=(--with-arch=pentium) ;;
 # the tree's riscv64 code (riscv64/cflags.json)
 riscv64)	TARGET=riscv64-unknown-plan9
-	ARCHCONF=(--with-arch=rv64gc --with-abi=lp64d --with-cmodel=medany)
-	# the port is on the tree's branch riscv: its worktree (dist/bin/repos --worktrees=riscv)
-	if [ -z "$PLAN9" ]; then
-		[ -d "$TREE_RISCV" ] || { echo "build.sh: riscv64 needs the tree's branch riscv in $TREE_RISCV: dist/bin/repos --worktrees=riscv (or PLAN9=its tree)" >&2; exit 1; }
-		PLAN9=$TREE_RISCV
-	fi ;;
+	ARCHCONF=(--with-arch=rv64gc --with-abi=lp64d --with-cmodel=medany) ;;
 # the tree's arm64 code (arm64/cflags.json: armv8-a, signed char, no outline atomics)
 arm64)	TARGET=aarch64-pc-plan9 ARCHCONF=() ;;
 *)	echo "build.sh: objtype=$objtype: no target" >&2; exit 1 ;;
