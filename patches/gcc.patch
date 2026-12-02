@@ -219,10 +219,10 @@ index 000000000..fa488b283
 +
 diff --git a/gcc/config/plan9.h b/gcc/config/plan9.h
 new file mode 100644
-index 000000000..37c0b93b5
+index 000000000..2352aac78
 --- /dev/null
 +++ b/gcc/config/plan9.h
-@@ -0,0 +1,155 @@
+@@ -0,0 +1,159 @@
 +/* Definitions for 9front (Plan 9) systems.
 +   Copyright (C) 2026 Free Software Foundation, Inc.
 +
@@ -352,6 +352,9 @@ index 000000000..37c0b93b5
 +#undef MATH_LIBRARY
 +#define MATH_LIBRARY ""
 +
++/* --build-id: a note that tells one build of a program from another
++   (plan9.ld keeps it, __build_id_start), as on other systems; Mesa's
++   cache keys and device UUIDs read it.  */
 +/* plan9.ld collects .init_array; the C library does not run it, so
 +   main is wrapped by libgcc's __wrap_main (config/plan9-main.c),
 +   which runs the constructors first.  */
@@ -362,6 +365,7 @@ index 000000000..37c0b93b5
 +#undef LINK_SPEC
 +#define LINK_SPEC							\
 +  "-static -z noseparate-code -z max-page-size=0x1000 -z noexecstack"	\
++  " %{!r:--build-id=sha1}"						\
 +  " %{!T*:-T %R/" PLAN9_OBJTYPE "/plan9.ld}"				\
 +  " %{!nostdlib:%{!nodefaultlibs:--wrap=main}}" PLAN9_LINK_SPEC
 +

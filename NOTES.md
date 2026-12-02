@@ -514,3 +514,14 @@ tree's stage-dist.sh now redoes it when `plan9/` is newer), and
 `cpp -+` fails and leaves an empty `sd53c8xx.i`). libc built because generated
 `9syscall/*.S` were still there from an earlier build: from a clean tree the
 stubs are still missing.
+
+## 2026-12-02: --build-id=sha1 in the link spec
+
+config/plan9.h's LINK_SPEC passes `--build-id=sha1` to every link but `-r`.
+The tree's plan9.ld keeps `.note.gnu.build-id` in the text segment between
+`__build_id_start` and `__build_id_end`. Mesa reads the note through its
+plan9 dl_iterate_phdr (tree b298f7761) for zink's cache key and hasvk's and
+radv's UUIDs. Before, it hashed a program's whole text in every process:
+eglInitialize through zink went from 95 to 37-39 ms with a 30 MB program.
+sha1 gives 20 bytes, as hasvk requires. Takes effect with a rebuilt gcc
+(cross and native), for every program linked after that.
