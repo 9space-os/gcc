@@ -18,7 +18,6 @@ Log of the port: `NOTES.md`.
     ./build.sh cross      # Linux -> 9front: binutils, gcc (C, C++), libgcc, libstdc++ -> build/$objtype/cross
     ./build.sh hostlibs   # gmp, mpfr, mpc for 9front                                   -> build/$objtype/hostlibs
     ./build.sh native     # binutils and gcc (C, C++) that run on 9front                -> out/$objtype
-    ./build.sh plan9      # gccmk and its wrappers (plan9/), flags from the tree's build -> out/$objtype
 
 `objtype=386`, `objtype=arm64` or `objtype=riscv64` before any of them for those (default amd64); build directories
 are `build/$objtype`. Needs the 9front tree built for that architecture
@@ -30,15 +29,12 @@ are `build/$objtype`. Needs the 9front tree built for that architecture
 
     [objtype=386|arm64|riscv64] tests/cross.sh        # cross-compiled C (APE, native Plan 9, C99/POSIX: c99*.c, pthread.c) and C++ (cxx*.cc, eh.cc) run in the 9front guest
     [objtype=386|arm64|riscv64] tests/native.sh       # /$objtype/gnu/bin/gcc and g++ compile and run them in the guest; same code as the cross compilers
-    [objtype=386|arm64|riscv64] tests/mk.sh           # gccmk in the guest: libbio, hoc (yacc), ape/cmd/expr (pcc), libc's assembly; same code as the tree's build
 
 ## Layout
 
 - `patches/{gcc,binutils}.patch`: the target. `src/gcc` and `src/binutils` are
   git repositories with the tag `pristine` (the tarball); change them there and
   write the patches with `./patches.sh`.
-- `plan9/`: `gccmk` and the wrappers it puts in front of mk (installed as
-  `/$objtype/gnu/bin/gccmk` and `/$objtype/gnu/plan9`).
 - What APE lacks of C99/C11/POSIX.1-2008 for gcc (the former `compat/`,
   `libapecompat.a`) is in the 9front tree's APE now: its headers' parts for gcc
   (`#if defined(__GNUC__)`), `sys/src/ape/lib/ap/gnu` and musl's part
@@ -74,31 +70,10 @@ libraries.
 
 ## mk with gcc: gccmk
 
-    bind -a /amd64/gnu/bin /bin
     cd /sys/src/cmd/hoc && gccmk install        # 9front's mkfile, gcc instead of 6c/6a/6l
 
-`gccmk` runs mk in a namespace where `/$objtype/mkfile` names the wrappers
-`gcc-cc`, `gcc-as`, `gcc-ld` (and `pcc`, `ar` come before `/bin`), and
-`/$objtype/lib` is `/$objtype/lib.gcc`. They compile, assemble and link as the
-tree's build tool does, with its flags (`$PLAN9/$objtype/*.json`, written by
-`build.sh plan9` into `/$objtype/gnu/plan9`): the same objects. Programs link
-with every library of `/$objtype/lib.gcc` (gcc ignores `#pragma lib`); `ar`
-names the members `x.o` like the build tool, so `gccmk install` in a library
-replaces the build's objects.
-
-`x.s` assembles through its GAS port `x.S` beside it (libc, libmp, libsec,
-lib387 have them).
-
-In a kernel's directory (`cd /sys/src/9/pc64 && gccmk install`; the mkfile's
-`CONF`) the wrappers take that kernel's flags and libraries from its manifest
-(`sys/src/9/*/build.json`, written by `build.sh plan9` into
-`/$objtype/gnu/plan9/kernel/$CONF`), except for the user programs the kernel
-carries (boot, initcode, init9). `gcc-ld -l` links the kernel as the build tool
-does: `kernel.ld`, the `klib*.a` (the build tool makes them from the libraries'
-`klib.json` when they are missing or older than the library), then the a.out
-(`build -elf2aout`); `-l -s` makes the raw images (initcode, rebootcode,
-apbootstrap). gccmk's `aux/data2s` writes the kernel's `$CONF.root.s` in GAS.
-The kernel needs the build tool (`build`) in the path. 9boot reads only 8.3
-names from 9fat: install a kernel to try as `9gccmk`, not `9pc64.gccmk`.
-
-Not yet with gccmk: libc as a whole (libc's `9syscall` writes 6a assembly).
+`gccmk` is the tree's `ccmk(1)` with `CC=gcc` (`/rc/bin/ccmk`, its wrappers in
+`/sys/lib/ccmk`; `clangmk` is the same with clang): mk with the native compiler,
+the flags and tools of the tree's build tool (`build -flags`). It came from this
+repository's `plan9/` (`build.sh plan9`) and moved into the tree on 2026-12-09
+(NOTES.md).

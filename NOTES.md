@@ -525,3 +525,17 @@ radv's UUIDs. Before, it hashed a program's whole text in every process:
 eglInitialize through zink went from 95 to 37-39 ms with a 30 MB program.
 sha1 gives 20 bytes, as hasvk requires. Takes effect with a rebuilt gcc
 (cross and native), for every program linked after that.
+
+## 2026-12-09: gccmk moves into the tree as ccmk(1), for gcc and clang
+
+`plan9/` (gccmk, its wrappers, `build.sh plan9`) and `tests/mk.sh` are gone. The
+tree has `ccmk(1)` now (`rc/bin/ccmk`, `gccmk`, `clangmk`; the wrappers in
+`sys/lib/ccmk`): one set of wrappers for gcc and clang, chosen by `CC` as the build
+tool chooses. The flags no longer come from a copy of the build tool's merging
+in `build.sh plan9`'s Python, written into `/$objtype/gnu/plan9` (stale after each
+change to a manifest, hence stage-dist.sh's `gccmk_stale`): `build -flags` prints
+the compiler, its tools and an entry's merged flags as the build tool would use
+them, and ccmk reads them from the installed tree when it starts (a kernel's on
+first use in its directory). The test is the tree's
+`sys/src/build/host/tests/ccmk` (gccmk and clangmk; with gcc the objects are
+compared with the build's, as tests/mk.sh did).

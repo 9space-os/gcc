@@ -5,12 +5,11 @@
 #             with libgcc and libstdc++ over APE   -> build/$objtype/cross
 #   hostlibs  gmp, mpfr, mpc for 9front            -> build/$objtype/hostlibs
 #   native    binutils and gcc that run on 9front  -> out/$objtype
-#   plan9     gccmk: mk with gcc on 9front (plan9/) -> out/$objtype
 #
 # objtype=amd64 (default): x86_64-pc-plan9; objtype=386: i686-pc-plan9;
 # objtype=riscv64: riscv64-unknown-plan9; objtype=arm64: aarch64-pc-plan9.
 # usage: [objtype=386|riscv64|arm64] build.sh stage...    (BUILD: build directory, default
-#        build; OUTDIR: where native and plan9 go, default out; PLAN9: the 9front tree, default
+#        build; OUTDIR: where native goes, default out; PLAN9: the 9front tree, default
 #        TREE of paths.env (tree): main builds every arch, riscv64 too)
 set -e
 TOP=$(cd "$(dirname "$0")" && pwd)
@@ -185,102 +184,12 @@ native(){
 	mk native-gcc install install-strip DESTDIR="$OUT"
 }
 
-# gccmk and its wrappers (plan9/) into /$objtype/gnu: mk on 9front with
-# the native gcc, with the flags of the tree's build ($PLAN9/$objtype/
-# cflags.json, gcc.json, ape.json; the libraries a program manifest
-# links; each kernel's manifest, sys/src/9/*/build.json), one argument
-# per line for the wrappers' lib.rc
-plan9(){
-	local d=$OUT/$objtype/gnu/plan9 O
-	case $objtype in amd64) O=6 ;; 386) O=8 ;; riscv64) O=j ;; arm64) O=7 ;; esac
-	log "gccmk"
-	rm -rf "$d"
-	mkdir -p "$d/bin" "$OUT/$objtype/gnu/bin"
-	cp "$TOP"/plan9/lib.rc "$d/"
-	cp "$TOP"/plan9/bin/* "$d/bin/"
-	cp -r "$TOP"/plan9/aux "$d/"
-	# kencc's names too (mkfiles that build their tools with $cputype^c, cmd/jpg):
-	# in gccmk's namespace they are gcc
-	for t in c:gcc-cc l:gcc-ld a:gcc-as; do
-		printf '#!/bin/rc\n# gccmk: %s is %s\nexec %s $*\n' "$O${t%%:*}" "${t#*:}" "${t#*:}" > "$d/bin/$O${t%%:*}"
-		chmod +x "$d/bin/$O${t%%:*}"
-	done
-	cp "$TOP"/plan9/gccmk "$OUT/$objtype/gnu/bin/"
-	# APEGNU: gcc-only APE parts of the tree (ape/lib/devdraw's mkfile) take -D_APE_GNU from it; under kencc it is empty
-	printf '</sys/src/mkfile.proto\n\nCC=gcc-cc\nLD=gcc-ld\nO=%s\nAS=gcc-as\nAPEGNU=-D_APE_GNU\n' $O > "$d/mkfile"
-	python3 - "$PLAN9" "$objtype" "$d" <<'PY'
-import json, os, sys
-root, objtype, d = sys.argv[1:]
-def expand(f):
-	"""a manifest's path as build.exe expands it for gcc: $ARCH, $CCRT (gcc's
-	runtime, libgcc.a)"""
-	return f.replace('/$ARCH', '/' + objtype).replace('$CCRT', 'libgcc.a')
-def flags(name, key):
-	out = []
-	for e in json.load(open(os.path.join(root, objtype, name))):
-		out += e.get(key, [])
-	return [expand(f) for f in out]
-def libs(manifest):
-	e = json.load(open(os.path.join(root, manifest)))[0]
-	return [expand(f) for f in e['Libs'] if not f.startswith('--')]
-cflags = flags('cflags.json', 'Cflags') + flags('gcc.json', 'Cflags')
-# the build tool's assembler flags: the C flags for the machine
-asflags = [f for f in cflags if f.startswith(('-m', '-fzero', '-fcommon')) or f == '-fno-pie']
-ldflags = ['--entry=_main'] + flags('cflags.json', 'Oflags')
-lists = {
-	'cflags': cflags,
-	'apeflags': flags('ape.json', 'Cflags'),
-	'asflags': asflags,
-	'ldflags': ldflags,
-	# and the machine's (386: libgcc.a, 64-bit division)
-	'libs': libs('sys/src/cmd/cmds.json') + flags('cflags.json', 'Libs'),
-	'apelibs': libs('sys/src/ape/cmd/cmds.json') + flags('cflags.json', 'Libs'),
-}
-def write(dir, lists):
-	os.makedirs(dir, exist_ok=True)
-	for name, words in lists.items():
-		with open(os.path.join(dir, name), 'w') as f:
-			f.write(''.join(w + '\n' for w in words))
-write(d, lists)
-# the kernels of this machine (their manifests sys/src/9/*/build.json),
-# for gccmk in a kernel's directory (lib.rc: kernel/$CONF): the build
-# tool's C flags for a kernel (-std=c11 and the manifest's), the
-# assembler's subset of them, the link's Oflags and Libs (klib*.a)
-k9 = os.path.join(root, 'sys/src/9')
-def merged(e, key):
-	"""an entry's key with its Include files' after it, as build.exe merges
-	them (/$ARCH/kernel.$TOOLSET.json, sys/src/9/$TOOLSET.json: gcc's)"""
-	out = list(e.get(key, []))
-	for inc in e.get('Include', []):
-		f = os.path.join(root, inc.replace('$ARCH', objtype).replace('$TOOLSET', 'gcc').lstrip('/'))
-		for i in json.load(open(f)):
-			out += merged(i, key)
-	return out
-for kd in sorted(os.listdir(k9)):
-	m = os.path.join(k9, kd, 'build.json')
-	if not os.path.isfile(m):
-		continue
-	for e in json.load(open(m)):
-		if 'Kernel' not in e or not e.get('Install', '').startswith('/' + objtype + '/'):
-			continue
-		conf = os.path.basename(e['Kernel']['ConfFile'])
-		kc = ['-std=c11'] + [expand(f) for f in merged(e, 'Cflags')]
-		write(os.path.join(d, 'kernel', conf), {
-			'cflags': kc,
-			'asflags': [f for f in kc if f.startswith(('-m', '-fzero', '-fcommon')) or f == '-fno-pie'],
-			'ldflags': merged(e, 'Oflags'),
-			'libs': [expand(f) for f in e.get('Libs', [])],
-		})
-PY
-}
-
-[ $# -gt 0 ] || { sed -n '2,11s/^# \{0,1\}//p' "$0"; exit 1; }
+[ $# -gt 0 ] || { sed -n '2,10s/^# \{0,1\}//p' "$0"; exit 1; }
 for s; do
 	case $s in
 	cross) cross ;;
 	hostlibs) hostlibs ;;
 	native) native ;;
-	plan9) plan9 ;;
 	*) echo "build.sh: unknown stage $s" >&2; exit 1 ;;
 	esac
 done
