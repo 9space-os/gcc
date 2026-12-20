@@ -219,10 +219,10 @@ index 000000000..fa488b283
 +
 diff --git a/gcc/config/plan9.h b/gcc/config/plan9.h
 new file mode 100644
-index 000000000..2352aac78
+index 000000000..1874fe3b3
 --- /dev/null
 +++ b/gcc/config/plan9.h
-@@ -0,0 +1,159 @@
+@@ -0,0 +1,163 @@
 +/* Definitions for 9front (Plan 9) systems.
 +   Copyright (C) 2026 Free Software Foundation, Inc.
 +
@@ -357,7 +357,10 @@ index 000000000..2352aac78
 +   cache keys and device UUIDs read it.  */
 +/* plan9.ld collects .init_array; the C library does not run it, so
 +   main is wrapped by libgcc's __wrap_main (config/plan9-main.c),
-+   which runs the constructors first.  */
++   which runs the constructors first.  -u main does what a crt1.o's
++   reference does elsewhere: main is taken from an archive too (OCaml's
++   ocamlrun has it in libcamlrun.a), though the only reference to it,
++   __wrap_main's, comes from libgcc after every archive.  */
 +/* The machine's linker options, each with a leading blank.  */
 +#ifndef PLAN9_LINK_SPEC
 +#define PLAN9_LINK_SPEC ""
@@ -367,6 +370,7 @@ index 000000000..2352aac78
 +  "-static -z noseparate-code -z max-page-size=0x1000 -z noexecstack"	\
 +  " %{!r:--build-id=sha1}"						\
 +  " %{!T*:-T %R/" PLAN9_OBJTYPE "/plan9.ld}"				\
++  " %{!nostdlib:%{!nostartfiles:-u main}}"				\
 +  " %{!nostdlib:%{!nodefaultlibs:--wrap=main}}" PLAN9_LINK_SPEC
 +
 +/* No shared libraries, no PIE.  The machine adds its defaults
