@@ -539,3 +539,10 @@ them, and ccmk reads them from the installed tree when it starts (a kernel's on
 first use in its directory). The test is the tree's
 `sys/src/build/host/tests/ccmk` (gccmk and clangmk; with gcc the objects are
 compared with the build's, as tests/mk.sh did).
+
+## 2026-12-23: out/$objtype/apeheaders.native
+
+`build.sh native` keeps the sums of the APE headers it compiled over (the tree's
+`sys/src/build/lib/apeheaders.py`: without comments) beside what it built. The tree's
+`stage-dist.sh` compares them with the headers as they are, in place of the file times: a
+changed comment in `unistd.h` had asked for new toolchains of every machine.

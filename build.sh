@@ -160,6 +160,10 @@ native(){
 	# the tree's APE archive from its headers as they are (else the programs
 	# break: a struct of the headers, another of libap.a)
 	"$TOP/scripts/tree-current.sh" "$PLAN9" $objtype
+	# the headers it is compiled over, for stage-dist.sh's check; in place only
+	# when all of it is built
+	mkdir -p "$OUT"
+	"$PLAN9/sys/src/build/lib/apeheaders.py" sum "$PLAN9" $objtype > "$OUT/apeheaders.native.new"
 	relinkstale native-binutils native-gcc
 	log "native binutils"
 	conf native-binutils "$SRC/binutils" "${host[@]}" "${BINUTILS_CONF[@]}"
@@ -182,6 +186,7 @@ native(){
 		--enable-languages=c,c++ "${GCC_CONF[@]}" "${LIBSTDCXX_CONF[@]}"
 	mk native-gcc all all
 	mk native-gcc install install-strip DESTDIR="$OUT"
+	mv "$OUT/apeheaders.native.new" "$OUT/apeheaders.native"
 }
 
 [ $# -gt 0 ] || { sed -n '2,10s/^# \{0,1\}//p' "$0"; exit 1; }
