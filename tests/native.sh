@@ -1,7 +1,7 @@
 #!/bin/bash
 # The native toolchain (out/$objtype, /$objtype/gnu) in the 9front guest
 # (the tree's sys/src/build/host/guest/boot-cli.sh, PLAN9, default TREE of paths.env): compile and run tests/ape.c
-# (APE, the driver's defaults), tests/plan9.c (native Plan 9 C), and with
+# and tests/default.c (APE, the driver's defaults), tests/link.c (an archive without an index, gcc -r), tests/plan9.c (native Plan 9 C), and with
 # g++ tests/cxx.cc, tests/eh.cc and tests/cxxlib.cc (libstdc++,
 # exceptions, threads over APE's pthreads), and compare the
 # objects gcc and g++ make on 9front with the cross compiler's (no
@@ -39,6 +39,9 @@ cmds=(
 	"gcc -O2 -o ape /tests/ape.c && ./ape; if(~ \$status '') echo ape ok; if not echo ape FAIL \$status"
 	"gcc $P9FLAGS -c /tests/plan9.c && gcc -nostdlib -o plan9 plan9.o -L/$objtype/lib.gcc -lc -lgcc && ./plan9; if(~ \$status '') echo plan9 ok; if not echo plan9 FAIL \$status"
 	"objcopy --strip-debug -R .comment plan9.o plan9.s.o && cmp plan9.s.o /tests/plan9.cross.o; if(~ \$status '') echo samecode ok; if not echo samecode FAIL \$status"
+	"gcc -Wall -Werror -o default /tests/default.c && ./default; if(~ \$status '') echo default ok; if not echo default FAIL \$status"
+	"gcc -DLIB -c -o linklib.o /tests/link.c && ar rcS liblink.a linklib.o && gcc -o link /tests/link.c liblink.a && ./link; if(~ \$status '') echo noindex ok; if not echo noindex FAIL \$status"
+	"gcc -r -nostdlib -o linkpart.o linklib.o && gcc -o link2 /tests/link.c linkpart.o && ./link2; if(~ \$status '') echo partial ok; if not echo partial FAIL \$status"
 	"g++ -O2 -o cxx /tests/cxx.cc && ./cxx; if(~ \$status '') echo cxx ok; if not echo cxx FAIL \$status"
 	"g++ -O2 -c /tests/eh.cc && g++ -o eh eh.o && ./eh; if(~ \$status '') echo eh ok; if not echo eh FAIL \$status"
 	"objcopy --strip-debug -R .comment eh.o eh.s.o && cmp eh.s.o /tests/eh.cross.o; if(~ \$status '') echo samecxx ok; if not echo samecxx FAIL \$status"
@@ -47,6 +50,6 @@ cmds=(
 cd "$PLAN9"
 MEM=${MEM:-1024} CMDWAIT=${CMDWAIT:-900} UFS_EXTRA=$E bash sys/src/build/host/guest/boot-cli.sh "${cmds[@]}" > "$T/log" 2>&1 || true
 tr -d '\r' < "$T/log" > "${BUILD:-$TOP/build}/$objtype/native-test.log"
-grep -E '^(ape|plan9|samecode|cxx|eh|samecxx|cxxlib) (ok|FAIL)|^cxxlib: FAIL' "${BUILD:-$TOP/build}/$objtype/native-test.log" || true
-[ "$(grep -cE '^(ape|plan9|samecode|cxx|eh|samecxx|cxxlib) ok' "${BUILD:-$TOP/build}/$objtype/native-test.log")" = 7 ] ||
+grep -E '^(ape|plan9|samecode|default|noindex|partial|cxx|eh|samecxx|cxxlib) (ok|FAIL)|^cxxlib: FAIL' "${BUILD:-$TOP/build}/$objtype/native-test.log" || true
+[ "$(grep -cE '^(ape|plan9|samecode|default|noindex|partial|cxx|eh|samecxx|cxxlib) ok' "${BUILD:-$TOP/build}/$objtype/native-test.log")" = 10 ] ||
 	{ echo "native: not all ok (build/$objtype/native-test.log)" >&2; exit 1; }

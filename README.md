@@ -1,6 +1,6 @@
 # 9front-gcc
 
-GCC 16.2.0 and Binutils 2.47 for 9front amd64, 386, arm64 and riscv64 (targets
+GCC 16.2.0, Binutils 2.47 and GNU make 4.4.1 for 9front amd64, 386, arm64 and riscv64 (targets
 `x86_64-pc-plan9`, `i686-pc-plan9`, `aarch64-pc-plan9`, `riscv64-unknown-plan9`),
 built on Linux as a Canadian cross against the gcc-built 9front tree
 (`PLAN9`, default `TREE` of 9space's `dist/paths.env`, main's tree, which builds
@@ -17,7 +17,8 @@ Log of the port: `NOTES.md`.
     ./fetch.sh            # sources to src/ (GNU's signatures; sha256.txt), patches applied
     ./build.sh cross      # Linux -> 9front: binutils, gcc (C, C++), libgcc, libstdc++ -> build/$objtype/cross
     ./build.sh hostlibs   # gmp, mpfr, mpc for 9front                                   -> build/$objtype/hostlibs
-    ./build.sh native     # binutils and gcc (C, C++) that run on 9front                -> out/$objtype
+    ./build.sh native     # binutils, gcc (C, C++) and GNU make that run on 9front      -> out/$objtype
+    ./build.sh make       # GNU make alone (part of native)
 
 `objtype=386`, `objtype=arm64` or `objtype=riscv64` before any of them for those (default amd64); build directories
 are `build/$objtype`. Needs the 9front tree built for that architecture
@@ -29,12 +30,13 @@ are `build/$objtype`. Needs the 9front tree built for that architecture
 
     [objtype=386|arm64|riscv64] tests/cross.sh        # cross-compiled C (APE, native Plan 9, C99/POSIX: c99*.c, pthread.c) and C++ (cxx*.cc, eh.cc) run in the 9front guest
     [objtype=386|arm64|riscv64] tests/native.sh       # /$objtype/gnu/bin/gcc and g++ compile and run them in the guest; same code as the cross compilers
+    [objtype=386|arm64|riscv64] tests/make.sh         # /$objtype/gnu/bin/make in the guest: tests/make/Makefile, -j and the jobserver
 
 ## Layout
 
 - `patches/{gcc,binutils}.patch`: the target. `src/gcc` and `src/binutils` are
   git repositories with the tag `pristine` (the tarball); change them there and
-  write the patches with `./patches.sh`.
+  write the patches with `./patches.sh`. GNU make needs no patch.
 - What APE lacks of C99/C11/POSIX.1-2008 for gcc (the former `compat/`,
   `libapecompat.a`) is in the 9front tree's APE now: its headers' parts for gcc
   (`#if defined(__GNUC__)`), `sys/src/ape/lib/ap/gnu` and musl's part
@@ -47,6 +49,10 @@ are `build/$objtype`. Needs the 9front tree built for that architecture
     gcc -nostdinc -I/amd64/include -I/sys/include -fplan9-extensions -fno-builtin -c prog.c
     gcc -nostdlib -o prog prog.o -L/amd64/lib.gcc -lc -lgcc     # native Plan 9 C
     g++ -o prog prog.cc                        # C++: libstdc++ over APE, exceptions
+
+GNU make is for foreign packages' Makefiles. It runs recipes with `/bin/sh`, so it wants
+APE's name space (`ape/psh`) with `/$objtype/gnu/bin` bound before APE's `make`
+(`bind -b`).
 
 What gcc's APE has beyond kencc's: C99's `<math.h>` (float,
 long double, `round`, `fma`, ...), `<fenv.h>`, `<complex.h>`, `<float.h>` with

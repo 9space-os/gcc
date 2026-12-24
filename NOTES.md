@@ -546,3 +546,35 @@ compared with the build's, as tests/mk.sh did).
 `sys/src/build/lib/apeheaders.py`: without comments) beside what it built. The tree's
 `stage-dist.sh` compares them with the headers as they are, in place of the file times: a
 changed comment in `unistd.h` had asked for new toolchains of every machine.
+
+## 2026-12-23: GNU make 4.4.1
+
+For the packages whose Makefiles need it (`$(shell)`, `ifeq`, `+=`, `$(eval)`): the tree's
+APE make is Feldman's and stays so, GPL code does not go into the tree. Built by
+`build.sh native` (or `build.sh make` alone) into `/$objtype/gnu/bin/make`, so it comes
+with gcc onto the CDs. No patch: APE has fork, waitpid, sigaction and pipes as configure
+expects them. Two settings: `-D_RESEARCH_SOURCE`, without which APE's `<ar.h>` is an error,
+and `--disable-load` (no shared libraries). `tests/make.sh` checks it in a guest,
+the jobserver across a sub-make too.
+
+## 2026-12-23: `_DEFAULT_SOURCE` from the driver
+
+`CPP_SPEC` defines it beside `_POSIX_SOURCE`, except with `-ansi`, `-std=c*` or
+`-std=iso*` (and `-nostdinc`, so the tree's own build sees no change): glibc's and musl's
+headers do so themselves. lwt's C code takes `alloca` from `<stdlib.h>`, which APE gives
+only with that macro. `tests/default.c`. clang's target does not define it yet.
+
+## 2026-12-23: ld and archives without a symbol index
+
+`bfd/archive.c` (found during the OCaml port, 2026-12-22; in the native binutils since
+today's build): for an archive without an index (9front's `ar` writes none that ELF's ld
+knows) ld makes the index itself (`_bfd_make_armap`), and `_bfd_compute_and_push_armap`
+then released the block with the temporary names, on the objalloc where `_bfd_load_armap`
+had just put the symbol table: used after free, a null symbol name in
+`_bfd_elf_archive_symbol_lookup` (arm64, riscv64: menhir's link). Now the names stay
+until the archive is closed. `tests/link.c` (native.sh: noindex). A candidate for upstream.
+
+## 2026-12-23: `gcc -r` without plan9.ld
+
+`LINK_SPEC` gave plan9.ld, the layout of a program, to partial links too. With `-r` ld
+takes its own script now. `ocamlopt -pack` links so (`gcc -r -nostdlib`); native.sh: partial.

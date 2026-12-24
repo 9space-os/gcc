@@ -1,3 +1,26 @@
+diff --git a/bfd/archive.c b/bfd/archive.c
+index 1bff31b6..f085ac06 100644
+--- a/bfd/archive.c
++++ b/bfd/archive.c
+@@ -2608,7 +2608,17 @@ _bfd_compute_and_push_armap
+ 
+   free (syms);
+   free (map);
+-  if (first_name != NULL)
++  /* The temporary symbol names were placed on the archive's objalloc so
++     that they could be discarded here.  bfd_release frees first_name's
++     block together with every block allocated after it.  When push_armap
++     is _bfd_load_armap -- the linker building an armap on the fly for a
++     mapless archive -- it stores the persistent symbol table on that same
++     objalloc, after first_name, so releasing it would free the table that
++     elf_link_add_archive_symbols is about to walk.  Keep the region then;
++     the names go away when the archive is closed.  The write path
++     (_bfd_write_armap) stores nothing persistent, so it still discards
++     the temporary names.  */
++  if (first_name != NULL && !bfd_ardata (arch)->symdef_use_bfd)
+     bfd_release (arch, first_name);
+ 
+   return ret;
 diff --git a/bfd/config.bfd b/bfd/config.bfd
 index 02a1a685..f6247fa6 100644
 --- a/bfd/config.bfd

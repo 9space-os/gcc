@@ -4,7 +4,8 @@
 #   cross     binutils and gcc (C, C++) on Linux for the target,
 #             with libgcc and libstdc++ over APE   -> build/$objtype/cross
 #   hostlibs  gmp, mpfr, mpc for 9front            -> build/$objtype/hostlibs
-#   native    binutils and gcc that run on 9front  -> out/$objtype
+#   native    binutils, gcc and GNU make that run on 9front  -> out/$objtype
+#   make      GNU make alone (native does it too)
 #
 # objtype=amd64 (default): x86_64-pc-plan9; objtype=386: i686-pc-plan9;
 # objtype=riscv64: riscv64-unknown-plan9; objtype=arm64: aarch64-pc-plan9.
@@ -186,15 +187,30 @@ native(){
 		--enable-languages=c,c++ "${GCC_CONF[@]}" "${LIBSTDCXX_CONF[@]}"
 	mk native-gcc all all
 	mk native-gcc install install-strip DESTDIR="$OUT"
+	gnumake
 	mv "$OUT/apeheaders.native.new" "$OUT/apeheaders.native"
 }
 
-[ $# -gt 0 ] || { sed -n '2,10s/^# \{0,1\}//p' "$0"; exit 1; }
+# GNU make for packages' Makefiles, beside gcc in /$objtype/gnu/bin (APE's make in
+# /$objtype/bin/ape is the tree's, permissive one). No loadable objects (no shared
+# libraries), no Guile.
+gnumake(){
+	log "native make"
+	relinkstale native-make
+	conf native-make "$SRC/make" --build=$(cc -dumpmachine) --host=$TARGET \
+		--prefix=/$objtype/gnu --disable-nls --disable-load --without-guile \
+		CPPFLAGS=-D_RESEARCH_SOURCE CFLAGS="-O2 -g -std=gnu17"	# APE's <ar.h>
+	mk native-make all all
+	mk native-make install install-strip DESTDIR="$OUT"
+}
+
+[ $# -gt 0 ] || { sed -n '2,11s/^# \{0,1\}//p' "$0"; exit 1; }
 for s; do
 	case $s in
 	cross) cross ;;
 	hostlibs) hostlibs ;;
 	native) native ;;
+	make) gnumake ;;
 	*) echo "build.sh: unknown stage $s" >&2; exit 1 ;;
 	esac
 done

@@ -6,4 +6,5 @@ binutils	https://ftp.gnu.org/gnu/binutils/binutils-2.47.tar.xz
 gmp	https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz
 mpfr	https://ftp.gnu.org/gnu/mpfr/mpfr-4.2.2.tar.xz
 mpc	https://ftp.gnu.org/gnu/mpc/mpc-1.4.1.tar.xz
+make	https://ftp.gnu.org/gnu/make/make-4.4.1.tar.gz
 autoconf	https://ftp.gnu.org/gnu/autoconf/autoconf-2.69.tar.xz
